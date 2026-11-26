@@ -1,0 +1,58 @@
+/*
+   =========================================
+   AVS Ripple to BetaFX Custom OpenCL Kernel
+   =========================================
+   kFloat0 = Omega
+        1 to 100; 30 (Default)
+   kFloat1 = Speed
+        -100 to 100; 10 (Default)
+   kfloat2 = Offset
+       0 to 100; 0 (Default)
+   =========================================
+*/
+
+float omega  = kFloat0;
+float speed  = kFloat1;
+float offset = kFloat2;
+
+float frequency = omega * 0.098f;
+float strength  = omega * (1440.0f / (float)p_Height) * 0.00087f;
+float speedScaled = speed * 4.18879f;
+float offsetScaled = 32.0f + offset * (41.8879f / 100.0f);
+
+float2 center = (float2)(
+    (float)p_Width * 0.5f,
+    (float)p_Height * 0.5f
+);
+
+float scale = (float)min(p_Width, p_Height);
+float2 pos = (float2)((float)x, (float)y);
+float2 delta = (pos - center) / scale;
+
+float radius = length(delta);
+float2 direction = delta / fmax(radius, 0.00001f);
+
+float phase = kTime * speedScaled * 0.15f
+            + offsetScaled * 0.15f;
+phase = fmod(phase, 6.2831853f);
+
+float wave = sin(
+    radius * frequency * 6.2831853f - phase
+);
+
+float displacement = wave * strength;
+
+float2 uv = pos + direction * displacement * scale;
+
+float2 size = (float2)(
+    (float)(p_Width - 1),
+    (float)(p_Height - 1)
+);
+
+float2 period = size * 2.0f;
+
+float2 mirrored = uv - period * floor(uv / period);
+mirrored = size - fabs(mirrored - size);
+
+kReadIndex = mirrored;
+kRead();
